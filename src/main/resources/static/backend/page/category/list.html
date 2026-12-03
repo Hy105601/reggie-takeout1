@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分类管理</title>
+    <!-- CDN引入，不用本地plugins文件夹 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://unpkg.com/vue@2/dist/vue.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 15px;
+            background-color: #f5f7fa;
+        }
+        .toolbar {
+            margin-bottom: 15px;
+        }
+        .el-table {
+            background: #fff;
+        }
+        .pagination-wrap {
+            margin-top: 15px;
+            display: flex;
+            justify-content: flex-end;
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+
+    <div class="toolbar">
+        <el-button @click="openAdd(1)" style="background:#333;color:#fff;border:none;">+ 新增菜品分类</el-button>
+        <el-button @click="openAdd(2)" style="background:#ffc107;color:#222;border:none;margin-left:10px;">+ 新增套餐分类</el-button>
+    </div>
+
+    <el-table :data="tableData" border style="width:100%">
+        <el-table-column label="分类名称" prop="name" align="center"></el-table-column>
+        <el-table-column label="分类类型" prop="type" align="center">
+            <template slot-scope="scope">
+                <span v-if="scope.row.type === 1">菜品分类</span>
+                <span v-if="scope.row.type === 2">套餐分类</span>
+            </template>
+        </el-table-column>
+        <el-table-column label="操作时间" prop="createTime" align="center"></el-table-column>
+        <el-table-column label="排序" prop="sort" align="center"></el-table-column>
+        <el-table-column label="操作" align="center" width="180">
+            <template slot-scope="scope">
+                <el-button size="mini" @click="openEdit(scope.row)">修改</el-button>
+                <el-button size="mini" type="danger" @click="handleDelete(scope.row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <div class="pagination-wrap">
+        <el-pagination
+                @size-change="handleSizeChange"
+                @current-change="handleCurrentChange"
+                :current-page="pageNum"
+                :page-sizes="[10, 20, 50]"
+                :page-size="pageSize"
+                layout="total, sizes, prev, pager, next, jumper"
+                :total="total">
+        </el-pagination>
+    </div>
+
+    <el-dialog title="分类" :visible.sync="dialogFormVisible" width="40%">
+        <el-form :model="form" label-width="80px">
+            <el-form-item label="分类名称">
+                <el-input v-model="form.name"></el-input>
+            </el-form-item>
+            <el-form-item label="排序">
+                <el-input v-model="form.sort"></el-input>
+            </el-form-item>
+        </el-form>
+        <div slot="footer" class="dialog-footer">
+            <el-button @click="dialogFormVisible = false">取消</el-button>
+            <!-- 仅新增时显示：保存并继续添加 -->
+            <el-button v-if="!form.id" @click="saveAndContinue">保存并继续添加</el-button>
+            <el-button type="primary" @click="submitForm">确定</el-button>
+        </div>
+    </el-dialog>
+
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                tableData: [],
+                pageNum: 1,
+                pageSize: 10,
+                total: 0,
+                dialogFormVisible: false,
+                form: {
+                    id: null,
+                    name: '',
+                    type: 1,
+                    sort: 0
+                }
+            }
+        },
+        mounted() {
+            this.load()
+        },
+        methods: {
+            load() {
+                axios.get("/category/page", {
+                    params: {
+                        page: this.pageNum,
+                        pageSize: this.pageSize
+                    }
+                }).then(res => {
+                    if (res.data.code === 1) {
+                        this.tableData = res.data.data.records
+                        this.total = res.data.data.total
+                    }
+                })
+            },
+            handleSizeChange(val) {
+                this.pageSize = val
+                this.load()
+            },
+            handleCurrentChange(val) {
+                this.pageNum = val
+                this.load()
+            },
+            openAdd(type) {
+                this.form = { id: null, name: '', type: type, sort: 0 }
+                this.dialogFormVisible = true
+            },
+            openEdit(row) {
+                this.form = JSON.parse(JSON.stringify(row))
+                this.dialogFormVisible = true
+            },
+            // 校验表单
+            validateForm() {
+                if (!this.form.name) {
+                    this.$message.warning("请输入分类名称")
+                    return false
+                }
+                return true
+            },
+            // 确定：保存后关闭弹窗
+            submitForm() {
+                if (!this.validateForm()) return
+
+                if (this.form.id) {
+                    axios.put("/category", this.form).then(res => {
+                        if (res.data.code === 1) {
+                            this.$message.success("修改成功")
+                            this.dialogFormVisible = false
+                            this.load()
+                        }
+                    })
+                } else {
+                    axios.post("/category", this.form).then(res => {
+                        if (res.data.code === 1) {
+                            this.$message.success("新增成功")
+                            this.dialogFormVisible = false
+                            this.load()
+                        }
+                    })
+                }
+            },
+            // 保存并继续添加：保存后不关闭弹窗，只清空名称、排序，保留 type
+            saveAndContinue() {
+                if (!this.validateForm()) return
+
+                axios.post("/category", this.form).then(res => {
+                    if (res.data.code === 1) {
+                        this.$message.success("新增成功")
+                        // 清空名称和排序，保留分类类型
+                        this.form.name = ''
+                        this.form.sort = 0
+                        this.load()
+                    }
+                })
+            },
+            handleDelete(row) {
+                this.$confirm('确定删除该分类?', '提示', { type: 'warning' }).then(() => {
+                    axios.delete("/category?id=" + row.id).then(res => {
+                        if (res.data.code === 1) {
+                            this.$message.success("删除成功")
+                            this.load()
+                        }
+                    })
+                }).catch(() => {})
+            }
+        }
+    })
+</script>
+</body>
+</html>
