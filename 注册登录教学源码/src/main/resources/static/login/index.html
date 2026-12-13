@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理端登录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f5f7fa;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        .login-container {
+            width: 360px;
+            background: #fff;
+            padding: 40px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+        }
+        .login-title {
+            text-align: center;
+            font-size: 26px;
+            color: #303133;
+            margin-bottom: 35px;
+        }
+        .form-item { margin-bottom: 22px; }
+        .form-item label {
+            display: block;
+            color: #606266;
+            margin-bottom: 7px;
+            font-size: 14px;
+        }
+        .form-item input {
+            width: 100%;
+            height: 42px;
+            padding: 0 14px;
+            border: 1px solid #dcdfe6;
+            border-radius: 6px;
+            outline: none;
+            font-size: 15px;
+        }
+        .form-item input:focus { border-color: #409eff; }
+        .login-submit {
+            width: 100%;
+            height: 44px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .login-submit:hover { background: #337ecc; }
+        .login-submit:disabled { background: #90caf9; cursor: not-allowed; }
+        .msg-tip {
+            margin-top: 18px;
+            text-align: center;
+            color: #f56c6c;
+            font-size: 14px;
+            min-height: 18px;
+        }
+    </style>
+</head>
+<body>
+<div class="login-container">
+    <div class="login-title">后台管理登录</div>
+    <div class="form-item">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入账号" autocomplete="off">
+    </div>
+    <div class="form-item">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码">
+    </div>
+    <button class="login-submit" id="loginBtn">登录</button>
+    <div class="msg-tip" id="tip"></div>
+</div>
+
+<script>
+    // 登录成功后跳转：static/backend/index.html
+    const HOME_URL = '/backend/index.html';
+    // 登录接口
+    const LOGIN_API = '/admin/login';
+
+    const loginBtn = document.getElementById('loginBtn');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const tipDom = document.getElementById('tip');
+
+    loginBtn.onclick = function () {
+        tipDom.innerText = '';
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value.trim();
+
+        if (!username) { tipDom.innerText = '请输入账号'; return; }
+        if (!password) { tipDom.innerText = '请输入密码'; return; }
+
+        loginBtn.disabled = true;
+        loginBtn.innerText = '登录中...';
+
+        fetch(LOGIN_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: username, password: password })
+        })
+            .then(res => res.json())
+            .then(res => {
+                if (res.code === 1) {
+                    localStorage.setItem('admin_token', res.data.token);
+                    localStorage.setItem('admin_info', JSON.stringify(res.data));
+                    location.href = HOME_URL;
+                } else {
+                    tipDom.innerText = res.msg || '登录失败';
+                }
+            })
+            .catch(() => {
+                tipDom.innerText = '请求失败，请检查后端服务是否已启动';
+            })
+            .finally(() => {
+                loginBtn.disabled = false;
+                loginBtn.innerText = '登录';
+            });
+    };
+</script>
+</body>
+</html>

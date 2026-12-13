@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #f4f4f5;
+            font-family: "Microsoft Yahei", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .login-box {
+            width: 380px;
+            background: #fff;
+            padding: 35px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+        }
+        .title {
+            text-align: center;
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .item {
+            margin-bottom: 20px;
+        }
+        .item label {
+            display: block;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .item input {
+            width: 100%;
+            height: 42px;
+            padding: 0 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+        .item input:focus {
+            border-color: #409eff;
+        }
+        .login-btn {
+            width: 100%;
+            height: 44px;
+            background-color: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .login-btn:hover {
+            background-color: #66b1ff;
+        }
+        .tip {
+            margin-top: 16px;
+            text-align: center;
+            color: #f56c6c;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<div class="login-box">
+    <div class="title">系统登录</div>
+    <div class="item">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入账号">
+    </div>
+    <div class="item">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码">
+    </div>
+    <button class="login-btn" id="loginBtn">登录</button>
+    <div class="tip" id="tip"></div>
+</div>
+
+<script>
+    const loginBtn = document.getElementById('loginBtn');
+    const username = document.getElementById('username');
+    const password = document.getElementById('password');
+    const tip = document.getElementById('tip');
+
+    loginBtn.onclick = function () {
+        tip.innerText = '';
+        const nameVal = username.value.trim();
+        const pwdVal = password.value.trim();
+        if (!nameVal) {
+            tip.innerText = '请输入账号';
+            return;
+        }
+        if (!pwdVal) {
+            tip.innerText = '请输入密码';
+            return;
+        }
+        // 发JSON，适配后端 @RequestBody
+        fetch('/admin/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                username: nameVal,
+                password: pwdVal
+            })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 1) {
+                    localStorage.setItem('admin_token', data.data.token);
+                    localStorage.setItem('admin_info', JSON.stringify(data.data));
+                    location.href = '/backend/index.html';
+                } else {
+                    tip.innerText = data.msg;
+                }
+            })
+            .catch(() => {
+                tip.innerText = '网络异常，请稍后重试';
+            });
+    }
+</script>
+</body>
+</html>

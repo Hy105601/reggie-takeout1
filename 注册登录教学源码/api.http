@@ -1,0 +1,184 @@
+####################################################################
+#  注册登录接口测试（IDEA / WebStorm 可直接点左侧绿色箭头运行）
+#  ⚠️【后端必须配置】JWT拦截器放行白名单：
+#     /admin/login
+#     /user/login
+#     /user/sendCode
+#  不放行登录接口，直接返回 401 登录失效！！
+#  用法：
+#    1. 先启动 AuthApplication（端口 8081）
+#    2. 按顺序点每条请求左边的 ▶
+#    3. 第 1 条登录成功，复制返回 eyJ 开头的完整token，粘贴到下面 @adminToken
+#    4. 用户登录（第14条）拿到token粘贴到 @userToken，再跑后面鉴权接口
+#
+#  没有 IDEA 也可以用 curl，每条请求下面都附了 curl 命令
+####################################################################
+@host = http://localhost:8081
+# 登录成功后把返回的 token 粘到这里（很长的一串，以 eyJ 开头，不要带空格引号）
+@adminToken = eyJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoi6LaF57qn566h55CG5ZGYIiwiaWQiOjEsInR5cGUiOiJhZG1pbiIsInVzZXJuYW1lIjoiYWRtaW4iLCJpYXQiOjE3OTY4ODYxNTMsImV4cCI6MTc5NzQ5MDk1M30.CaHeBWhau9Vqh5BqpTOses2an96knTqQx1QLhDxkqhY
+@userToken = 请替换成用户登录返回的token
+
+### 1. 管理端登录 —— 账号密码正确
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "123456"
+}
+###curl:
+###curl -X POST http://localhost:8081/admin/login -H "Content-Type: application/json" -d "{\"username\":\"admin\",\"password\":\"123456\"}"
+
+### 2. 管理端登录 —— 密码错误（失败计数+1）
+# 期望：code=0，msg=账号或密码错误
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong"
+}
+
+### 3. 管理端登录 —— 账号不存在
+# 期望：code=0，msg=账号或密码错误
+# ★ 同密码错误提示，防账号枚举攻击
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "notexist",
+  "password": "123456"
+}
+
+### 4. 管理端登录 —— 账号被停用
+# 期望：code=401，msg=该账号已被禁用，请联系管理员
+# 说明：密码正确，但账号status=禁用，禁止登录
+# 👉 如果你后端设计是业务失败码0，改成 code=0 即可，前后保持一致
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "disabled",
+  "password": "123456"
+}
+
+### 5. 管理端登录 —— 连续错误5次后锁定测试
+# 测试说明：连续调用本条5次（密码错误），第6次请求触发锁定
+# 期望：code=0，msg=登录失败次数过多，请5分钟后重试
+# 锁定保存在内存，重启项目锁定直接消失；生产建议存入Redis
+POST {{host}}/admin/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong"
+}
+
+### 6. 查当前登录人 —— 携带合法管理端令牌
+# 期望：code=1，返回 admin 用户信息
+GET {{host}}/admin/info
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoi6LaF57qn566h55CG5ZGYIiwiaWQiOjEsInR5cGUiOiJhZG1pbiIsInVzZXJuYW1lIjoiYWRtaW4iLCJpYXQiOjE3OTYyMTE4MDgsImV4cCI6MTc5NjgxNjYwOH0.hpI02BlSxyduuyNLOacVDBk5su4DtxSuf2XPYaHQcnQ
+
+
+### 7. 查当前登录人 —— 不带令牌
+# 期望：code=401，msg=登录已失效，请重新登录
+# ★ 本项目统一封装响应：HTTP状态码固定200，授权状态在响应体code字段
+GET {{host}}/admin/info
+
+### 8. 查当前登录人 —— 使用用户端令牌冒充管理端
+# 期望：code=401
+# ★ 双密钥隔离：admin-secret / user-secret 两套签名密钥，互相无法解析
+GET {{host}}/admin/info
+Authorization: Bearer {{userToken}}
+
+### 9. 新增管理端账号（管理员注册员工）
+# 期望：code=1，账号创建成功
+POST http://localhost:8081/admin/employee
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoi6LaF57qn566h55CG5ZGYIiwiaWQiOjEsInR5cGUiOiJhZG1pbiIsInVzZXJuYW1lIjoiYWRtaW4iLCJpYXQiOjE3OTYyMTE4MDgsImV4cCI6MTc5NjgxNjYwOH0.hpI02BlSxyduuyNLOacVDBk5su4DtxSuf2XPYaHQcnQ
+
+{
+  "username": "wangwu",
+  "password": "123456",
+  "name": "王五",
+  "phone": "13800001111",
+  "role": "EMPLOYEE"
+}
+
+
+### 10. 再新增一次同名账号
+# 期望：code=0，msg=账号已存在，请更换用户名
+# ★ 数据库查重拦截
+POST {{host}}/admin/employee
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "username": "wangwu",
+  "password": "123456",
+  "name": "王五2",
+  "phone": "13800000003"
+}
+
+### 11. 修改密码 —— 原密码错误
+# 期望：code=0，msg=原密码不正确
+PUT {{host}}/admin/password
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "oldPassword": "wrong",
+  "newPassword": "654321"
+}
+
+### 12. 用户端发验证码
+# 期望：code=1，演示环境直接返回验证码：123456
+POST {{host}}/user/sendCode?phone=13800001111
+
+### 13. 用户端发验证码 —— 手机号格式错误
+# 期望：code=0，msg=手机号格式不正确
+POST {{host}}/user/sendCode?phone=12345
+
+### 14. 用户端登录 —— 首次登录自动注册
+# 期望：code=1，msg=欢迎新用户，已自动注册，isNewUser=true
+POST {{host}}/user/login
+Content-Type: application/json
+
+{
+  "phone": "13800001111",
+  "code": "123456"
+}
+
+### 15. 用户端登录 —— 同一手机号第二次登录
+# 期望：code=1，msg=登录成功，isNewUser=false
+POST {{host}}/user/login
+Content-Type: application/json
+
+{
+  "phone": "13800001111",
+  "code": "123456"
+}
+
+### 16. 用户端登录 —— 验证码错误
+# 期望：code=0，msg=验证码不正确
+POST {{host}}/user/login
+Content-Type: application/json
+
+{
+  "phone": "13800001111",
+  "code": "000000"
+}
+
+### 17. 查询当前登录用户 —— 携带合法用户令牌
+# 期望：code=1，返回手机号、昵称等用户信息
+GET {{host}}/user/info
+Authorization: Bearer {{userToken}}
+
+### 18. 查询当前登录用户 —— 使用管理端令牌冒充用户端
+# 期望：code=401
+GET {{host}}/user/info
+Authorization: Bearer {{adminToken}}
+
+### 19. 根据ID查询当前员工信息
+GET {{host}}/admin/employee/2
+token: {{adminToken}}
