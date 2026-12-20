@@ -12,6 +12,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
+
 /**
  * 管理端账号业务：登录、新增账号、改密码
  */
@@ -122,4 +124,27 @@ public class EmployeeService {
         update.setPassword(passwordEncoder.encode(dto.getNewPassword()));
         employeeMapper.update(update);
     }
+    // EmployeeService 新增
+    public List<Employee> list(String name, Integer status){
+        return employeeMapper.list(name, status);
+    }
+    /**
+     * 批量停用员工账号
+     * @param ids 待停用id集合
+     * @param loginId 当前登录管理员id（BaseContext拿到，防止封自己）
+     */
+    public void batchDisable(List<Long> ids, Long loginId) {
+        // 判空（@NotEmpty已经拦一层，这里再加一层兜底）
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("请选择要停用的账号");
+        }
+        // 核心校验：不能停用自己
+        if (ids.contains(loginId)) {
+            throw new BusinessException("不可以停用当前登录账号！");
+        }
+        // 执行批量更新
+        employeeMapper.batchDisable(ids);
+    }
+
+
 }
