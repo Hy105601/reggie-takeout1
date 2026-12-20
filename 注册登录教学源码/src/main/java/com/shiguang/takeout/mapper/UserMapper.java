@@ -10,7 +10,7 @@ public interface UserMapper {
 
     /**
      * 按手机号查用户 —— 这是「注册即登录」的关键一步。
-     * 返回 null 说明是新用户，接着走 insert；返回对象说明是老用户，直接签发令牌。
+     * 返回 nulacl 说明是新用户，接着走 insert；返回对象说明是老用户，直接签发令牌。
      */
     User getByPhone(@Param("phone") String phone);
 
